@@ -46,7 +46,8 @@ IslandCards {
 
   // =====================================================================
   // Screen recording: omarchy-capture-screenrecording writes and removes
-  // /tmp/omarchy-screenrecord-filename; inotify tells us when to look.
+  // omarchy-screenrecord-filename in $XDG_RUNTIME_DIR (older releases: /tmp);
+  // inotify on both tells us when to look.
 
   function recCheck() {
     if (!isLeader || recProc.running) return
@@ -56,7 +57,8 @@ IslandCards {
   Process {
     id: recWatch
     command: ["setpriv", "--pdeathsig", "TERM", "inotifywait", "-m", "-q",
-      "-e", "create,close_write,delete,moved_to", "--include", "omarchy-screenrecord-filename", "/tmp"]
+      "-e", "create,close_write,delete,moved_to", "--include", "omarchy-screenrecord-filename",
+      Quickshell.env("XDG_RUNTIME_DIR") || "/tmp", "/tmp"]
     running: root.isLeader
     stdout: SplitParser { onRead: function(line) { root.recCheck() } }
     onExited: if (root.isLeader) recWatchRetry.restart()
@@ -70,7 +72,7 @@ IslandCards {
 
   Process {
     id: recProc
-    command: ["sh", "-c", "pid=$(pgrep -of '^gpu-screen-recorder') || exit 1; ps -o etimes= -p \"$pid\""]
+    command: ["sh", "-c", "pid=$(pgrep -of '^(gpu-screen-recorder|wf-recorder)') || exit 1; ps -o etimes= -p \"$pid\""]
     stdout: StdioCollector { id: recOut; waitForEnd: true }
     onExited: function(code) {
       if (code === 0) {
