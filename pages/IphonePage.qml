@@ -121,36 +121,45 @@ Page {
         radius: height / 2
         color: Qt.rgba(1, 1, 1, 0.06)
         border.width: 0.6
-        border.color: replyInput.activeFocus ? Qt.rgba(root.hi.r, root.hi.g, root.hi.b, 0.45) : Qt.rgba(1, 1, 1, 0.1)
+        border.color: replyLoader.item && replyLoader.item.activeFocus ? Qt.rgba(root.hi.r, root.hi.g, root.hi.b, 0.45) : Qt.rgba(1, 1, 1, 0.1)
         Behavior on border.color { ColorAnimation { duration: root.fadeMs } }
-        TextInput {
-          id: replyInput
+        Loader {
+          id: replyLoader
+          active: replyBox.visible
           anchors.left: parent.left
           anchors.right: sendButton.left
           anchors.leftMargin: root.u(13)
           anchors.rightMargin: root.u(8)
           anchors.verticalCenter: parent.verticalCenter
-          color: root.strong
-          selectionColor: Qt.rgba(root.blue.r, root.blue.g, root.blue.b, 0.35)
-          font.family: root.sansFont
-          font.pointSize: root.fontPt(12)
-          clip: true
-          enabled: !root.replySent
-          Keys.onReturnPressed: root.sendReply(text)
-          Keys.onEnterPressed: root.sendReply(text)
-          Keys.onEscapePressed: root.unpinNotification()
-          Keys.onDownPressed: root.notifFocusButtons()
-          Keys.onTabPressed: root.unpinNotification()
-          Keys.onPressed: function(event) { if (replyPaste.key(event)) event.accepted = true }
-          onActiveFocusChanged: root.notifReplyFocus = activeFocus
-          PasteGuard { id: replyPaste; field: replyInput; singleLine: true }
-          Text {
-            textFormat: Text.PlainText
-            anchors.verticalCenter: parent.verticalCenter
-            visible: parent.text === "" && !root.replySent
-            text: root.shownNotif && root.shownNotif.replyHint ? root.shownNotif.replyHint : root.tr("Responder…")
-            color: root.muted
-            font: parent.font
+          height: parent.height
+          onLoaded: if (root.shownPinned && replyBox.visible) Qt.callLater(function() { if (replyLoader.item) replyLoader.item.forceActiveFocus() })
+          sourceComponent: TextInput {
+            id: replyInput
+            anchors.fill: parent
+            verticalAlignment: TextInput.AlignVCenter
+            color: root.strong
+            selectionColor: Qt.rgba(root.blue.r, root.blue.g, root.blue.b, 0.35)
+            font.family: root.sansFont
+            font.pointSize: root.fontPt(12)
+            clip: true
+            enabled: !root.replySent
+            Keys.onReturnPressed: root.sendReply(text)
+            Keys.onEnterPressed: root.sendReply(text)
+            Keys.onEscapePressed: root.unpinNotification()
+            Keys.onDownPressed: root.notifFocusButtons()
+            Keys.onTabPressed: root.unpinNotification()
+            Keys.onPressed: function(event) { if (replyPaste.key(event)) event.accepted = true }
+            onActiveFocusChanged: root.notifReplyFocus = activeFocus
+            Component.onDestruction: root.notifReplyFocus = false
+            PasteGuard { id: replyPaste; field: replyInput; singleLine: true }
+            Text {
+              textFormat: Text.PlainText
+              anchors.verticalCenter: parent.verticalCenter
+              visible: parent.text === "" && !root.replySent
+              text: root.shownNotif && root.shownNotif.replyHint ? root.shownNotif.replyHint : root.tr("Responder…")
+              color: root.muted
+              font: parent.font
+            }
           }
         }
         // send: a small round arrow, only once there is something to
@@ -163,7 +172,7 @@ Page {
           width: root.u(22)
           height: width
           radius: width / 2
-          readonly property bool ready: replyInput.text.trim() !== "" && !root.replySent
+          readonly property bool ready: replyLoader.item !== null && replyLoader.item.text.trim() !== "" && !root.replySent
           opacity: ready || root.replySent || root.replyFailed ? 1 : 0
           scale: opacity > 0 ? 1 : 0.6
           color: root.replySent ? root.green : root.replyFailed ? root.red : root.strong
@@ -181,7 +190,7 @@ Page {
             anchors.fill: parent
             enabled: sendButton.ready
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.sendReply(replyInput.text)
+            onClicked: if (replyLoader.item) root.sendReply(replyLoader.item.text)
           }
         }
         // the draft belongs to one notification: another one starts empty
@@ -189,12 +198,12 @@ Page {
         Connections {
           target: root
           function onShownPinnedChanged() {
-            if (root.shownPinned && replyBox.visible) Qt.callLater(function() { replyInput.forceActiveFocus() })
-            if (!root.shownPinned) replyInput.text = ""
+            if (root.shownPinned && replyBox.visible && replyLoader.item) Qt.callLater(function() { if (replyLoader.item) replyLoader.item.forceActiveFocus() })
+            if (!root.shownPinned && replyLoader.item) replyLoader.item.text = ""
           }
           function onShownNotifChanged() {
             var uid = root.shownNotif ? String(root.shownNotif.uid || "") : ""
-            if (uid === "" || uid !== replyBox.draftUid) replyInput.text = ""
+            if ((uid === "" || uid !== replyBox.draftUid) && replyLoader.item) replyLoader.item.text = ""
             replyBox.draftUid = uid
           }
         }

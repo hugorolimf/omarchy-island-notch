@@ -55,11 +55,9 @@ NotifStore {
     }
     var open = null
     var main = ""
-    var argv = NotificationLogic.parseExecArgv(snapshot.execArgv || "")
-    // iPhone: messages take a reply (the reply box); other apps only let
-    // the phone clear the notification (CLEAR ON IPHONE below).
-    if (argv) open = argv
-    else if (ids.indexOf("default") >= 0) { open = orFocus("default"); main = "default" }
+    // Never execute commands supplied by notification senders (omarchy-exec-argv);
+    // only invoke the standard default action or focus the sender's window.
+    if (ids.indexOf("default") >= 0) { open = orFocus("default"); main = "default" }
 
     var extra = []
     for (var k = 0; k < acts.length && extra.length < 2; k++) {
