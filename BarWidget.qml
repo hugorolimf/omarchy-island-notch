@@ -5,6 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import "notch"
 import "pages"
+import "ui"
 import "Shared.js" as Shared
 
 // Dynamic Island for the bar center, in the anatomy language (thin mono
@@ -22,7 +23,8 @@ import "Shared.js" as Shared
 // only reserves the notch's width; it draws nothing.
 //
 // The logic lives in notch/, one concern per file, each extending the one
-// before it (IslandState → IslandAsk → IslandMedia → … → IslandIpc); the pages are in
+// before it (IslandState → IslandAsk → IslandMedia → IslandLive → IslandQueue →
+// IslandNotify → … → IslandIpc); the pages are in
 // pages/ and the small shared pieces in ui/.
 IslandIpc {
   id: root
@@ -39,6 +41,9 @@ IslandIpc {
   readonly property var keyCatcher: keyCatcher
   readonly property var weatherCardComponent: weatherCardComponent
   readonly property var askCardComponent: askCardComponent
+  readonly property var liveCardComponent: liveCardComponent
+  readonly property var shelfCardComponent: shelfCardComponent
+  readonly property var shelf: shelfItem
   readonly property var hudRow: compactPages.refs.hudRow
   readonly property var screenRow: compactPages.refs.screenRow
   readonly property var claudeMini: compactPages.refs.claudeMini
@@ -58,6 +63,29 @@ IslandIpc {
   readonly property var iphoneCard: iphonePage.refs.iphoneCard
   readonly property var replyBox: iphonePage.refs.replyBox
   readonly property var replyInput: iphonePage.refs.replyInput
+  readonly property var livePage: livePages.refs.livePage
+  readonly property var liveCol: livePages.refs.liveCol
+  readonly property var liveSlotL: liveSide.refs.liveSlotL
+  readonly property var liveSlotR: liveSide.refs.liveSlotR
+  readonly property var liveBadgeRow: liveSide.refs.liveBadgeRow
+
+  // System sensors hand live entries to the notch (only the leader's run).
+  IslandSensors { island: root }
+
+  // The shelf: files dragged onto the notch, the last texts copied
+  // (notch/IslandShelf, pages/ShelfCard).
+  IslandShelf { id: shelfItem; island: root }
+  // Files dragged up to the bar's centre open the shelf, even while the
+  // notch is folded away: the bar's strip always takes input.
+  ShelfDrop {
+    shelf: shelfItem
+    tag: "bar"
+    enabled: root.bar !== null && root.bar.position === "top"
+    width: root.u(360)
+    height: root.barSize
+    x: Math.round(root.width / 2 - width / 2)
+    y: 0
+  }
 
   Component {
     id: weatherCardComponent
@@ -79,6 +107,14 @@ IslandIpc {
   Component {
     id: askCardComponent
     AskCard { root: island }
+  }
+  Component {
+    id: liveCardComponent
+    LiveCard { root: island }
+  }
+  Component {
+    id: shelfCardComponent
+    ShelfCard { root: island }
   }
 
   // Room the notch takes at the top of this monitor, for snapping and
@@ -130,7 +166,8 @@ IslandIpc {
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: root.cardName !== "" && !root.cardPassive
       ? (root.focusPrime ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
-      : root.notifPinned || root.mediaPinned ? (root.focusPrime ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand) : WlrKeyboardFocus.None
+      : root.notifPinned || root.mediaPinned ? (root.focusPrime ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
+      : root.liveWantsKeys ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     // input only on the notch body
     mask: Region { item: body }
 
@@ -141,7 +178,7 @@ IslandIpc {
     property bool grabArmed: false
     Timer {
       interval: 200
-      running: (root.cardName !== "" || root.notifPinned || root.mediaPinned) && overlay.visible
+      running: (root.cardName !== "" || root.notifPinned || root.mediaPinned || root.liveGrab) && overlay.visible
       onTriggered: overlay.grabArmed = true
     }
     Connections {
@@ -155,11 +192,14 @@ IslandIpc {
         if (root.mediaPinned) Qt.callLater(function() { keyCatcher.forceActiveFocus() })
         else if (root.cardName === "" && !root.notifPinned) overlay.grabArmed = false
       }
+      function onLiveGrabChanged() {
+        if (!root.liveGrab && root.cardName === "" && !root.notifPinned && !root.mediaPinned) overlay.grabArmed = false
+      }
     }
 
     // A click anywhere else closes a card, or lets a pinned notification go.
     HyprlandFocusGrab {
-      active: overlay.grabArmed && ((root.cardName !== "" && !root.cardPassive) || root.notifPinned || root.mediaPinned)
+      active: overlay.grabArmed && ((root.cardName !== "" && !root.cardPassive) || root.notifPinned || root.mediaPinned || root.liveGrab)
       windows: [overlay]
       onCleared: {
         if (root.cardName !== "") {
@@ -168,6 +208,9 @@ IslandIpc {
           root.closeCard()
         } else if (root.notifPinned) {
           root.unpinNotification()
+        } else if (root.liveGrab) {
+          root.livePinned = false
+          root.hoverExpanded = false
         } else {
           root.mediaPinned = false
           root.hoverExpanded = false
@@ -198,17 +241,29 @@ IslandIpc {
       Item {
         id: keyCatcher
         focus: true
-        Keys.onEscapePressed: { root.closeCard(); root.unpinNotification(); root.mediaPinned = false; root.hoverExpanded = false }
+        Keys.onEscapePressed: { root.closeCard(); root.unpinNotification(); root.mediaPinned = false; root.livePinned = false; root.hoverExpanded = false }
         Keys.onPressed: function(event) { if (root.notifKey(event.key)) event.accepted = true }
       }
 
-      // the pages, one per view (pages/)
-      CompactPages { id: compactPages; root: root }
-      VoicePages { id: voicePages; root: root }
-      NotifPages { id: notifPages; root: root }
-      DetailPages { id: detailPages; root: root }
-      IphonePage { id: iphonePage; root: root }
-      MediaPage { id: mediaPage; root: root }
+      // the pages, one per view (pages/); shifted while small slots sit
+      // beside them so the main page stays centred in what is left
+      Item {
+        x: root.liveShift
+        width: body.width
+        height: body.height
+        Behavior on x { NumberAnimation { duration: root.morphMs; easing.type: Easing.Bezier; easing.bezierCurve: root.ease } }
+        CompactPages { id: compactPages; root: root }
+        VoicePages { id: voicePages; root: root }
+        NotifPages { id: notifPages; root: root }
+        DetailPages { id: detailPages; root: root }
+        IphonePage { id: iphonePage; root: root }
+        MediaPage { id: mediaPage; root: root }
+        LivePages { id: livePages; root: root }
+      }
+      // the small slots and the badges, at the notch's edges (ui/LiveSide)
+      LiveSide { id: liveSide; root: root }
+      // files dragged onto the notch itself (the shelf)
+      ShelfDrop { shelf: shelfItem; tag: "notch"; anchors.fill: parent }
     }
   }
 }

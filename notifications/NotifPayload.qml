@@ -7,6 +7,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 
 import "../NotificationLogic.js" as NotificationLogic
+import "FocusHint.js" as FocusHint
 
 NotifStore {
   id: service
@@ -57,7 +58,12 @@ NotifStore {
     var main = ""
     // Never execute commands supplied by notification senders (omarchy-exec-argv);
     // only invoke the standard default action or focus the sender's window.
-    if (ids.indexOf("default") >= 0) { open = orFocus("default"); main = "default" }
+    // A terminal's own notification (x-island-focus) names its window and
+    // tmux pane as data; the notch brings that window forward itself, back
+    // from minimized or another workspace (FocusHint.js).
+    var focusTarget = FocusHint.parse(NotificationLogic.stringHint(notification.hints, "x-island-focus"))
+    if (focusTarget) open = FocusHint.argv(focusTarget)
+    else if (ids.indexOf("default") >= 0) { open = orFocus("default"); main = "default" }
 
     var extra = []
     for (var k = 0; k < acts.length && extra.length < 2; k++) {

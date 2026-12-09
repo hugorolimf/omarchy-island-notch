@@ -123,3 +123,42 @@ var hudKeyboard = "M4 6.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 
 var hudNote = "M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z"
 var hudPower = "M12 3.5v8M7 6.5a7.5 7.5 0 1 0 10 0"
 var hudTouchpad = "M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 15h16M12 15v4"
+
+// ---- live entries (LIVE.md): icons by name, for producers outside the shell
+var battery = "M4.5 8h13A1.5 1.5 0 0 1 19 9.5v5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 3 14.5v-5A1.5 1.5 0 0 1 4.5 8zM21.5 10.5v3"
+var batteryLow = battery + "M6 10.8v2.4"
+var batteryFull = battery + "M6 10.8v2.4M9 10.8v2.4M12 10.8v2.4M15 10.8v2.4"
+var headphones = "M4.5 17v-4a7.5 7.5 0 0 1 15 0v4M4.5 14.5h2a1 1 0 0 1 1 1v3.5a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1zM19.5 14.5h-2a1 1 0 0 0-1 1v3.5a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1z"
+var bluetooth = "M7 7.5l10 9-5 4.5V3l5 4.5-10 9"
+var wifi = "M3.5 9.5a12 12 0 0 1 17 0M6.5 12.5a7.8 7.8 0 0 1 11 0M9.5 15.5a3.6 3.6 0 0 1 5 0M12 19h.01"
+var wifiOff = wifi + "M4 4l16 16"
+var camera = "M4.5 7.5h3l1.5-2h6l1.5 2h3A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V9a1.5 1.5 0 0 1 1.5-1.5zM15.5 13a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0z"
+var screenShare = "M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 20.5h6M12 17v3.5M12 14V8.5M9.5 11l2.5-2.5 2.5 2.5"
+var download = "M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"
+var hammer = "M13 4l7 7-2.5 2.5-7-7zM14 10.5l-8.5 8.5"
+var copy = "M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15h-.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"
+var check = "M5.5 12.5l4 4 9-9.5"
+var alert = "M12 4l9 16H3zM12 10v4.5M12 17.5h.01"
+var sunrise = "M7.5 16a4.5 4.5 0 0 1 9 0M3 19.5h18M12 4v4.5M9.5 6.5L12 4l2.5 2.5M4.5 12.5l1.4 1M19.5 12.5l-1.4 1"
+var tray = "M3.5 13.5l2.5-8h12l2.5 8v5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM3.5 13.5h5l1 2h5l1-2h5"
+var clipboard = "M9 4h6v3H9zM15 5.5h2.5A1.5 1.5 0 0 1 19 7v12.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5V7a1.5 1.5 0 0 1 1.5-1.5H9"
+var question = "M20.5 12a8.5 8.5 0 1 1-17 0a8.5 8.5 0 1 1 17 0zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"
+var shield = "M12 3.5l7 2.5v5.5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6z"
+var sparkle = "M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8zM18.5 16v4M16.5 18h4"
+var close = "M7 7l10 10M17 7L7 17"
+var dot = "M14 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0z"
+
+var names = {
+  "battery": battery, "battery-low": batteryLow, "battery-full": batteryFull, "headphones": headphones,
+  "bluetooth": bluetooth, "wifi": wifi, "wifi-off": wifiOff, "moon": moon, "sun": sun, "mic": hudMic,
+  "camera": camera, "screen-share": screenShare, "download": download, "hammer": hammer, "copy": copy,
+  "check": check, "alert": alert, "sunrise": sunrise, "tray": tray, "clipboard": clipboard,
+  "question": question, "shield": shield, "sparkle": sparkle, "bell": bell, "message": message,
+  "phone": phone, "alarm": alarm, "note": hudNote, "stop": stop, "play": play, "pause": pause,
+  "cloud": cloud, "keyboard": hudKeyboard, "power": hudPower, "close": close, "dot": dot
+}
+// A live entry's icon by its name; unknown names fall back to a bell.
+function named(name) {
+  var path = names[String(name || "")]
+  return path === undefined ? bell : path
+}

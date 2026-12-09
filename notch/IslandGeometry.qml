@@ -37,7 +37,23 @@ IslandNotify {
   // the compact player holds two lines (title over artist)
   readonly property real mediaMiniH: compactH + u(8)
   readonly property real ear: u(7)
-  readonly property real targetW: {
+  // The small slots and the badges beside the compact views (IslandQueue):
+  // the first slot on the left, the second and the badges on the right; the
+  // page in the middle shifts so it stays centred in what is left.
+  readonly property bool liveSideOn: ["screen", "media", "claude", "reminder", "live"].indexOf(view) >= 0
+  readonly property real liveSideL: liveSideOn && liveSlots.length > 0 ? u(14) + liveSlotL.implicitWidth : 0
+  readonly property real liveSideR: {
+    if (!liveSideOn) return 0
+    var two = liveSlots.length > 1, marks = liveBadges.length > 0
+    if (!two && !marks) return 0
+    return u(14) + (two ? liveSlotR.implicitWidth : 0) + (two && marks ? u(10) : 0) + (marks ? liveBadgeRow.implicitWidth : 0)
+  }
+  readonly property real liveShift: (liveSideL - liveSideR) / 2
+  // The tallest a live entry or card grows before it scrolls: the notch's
+  // window is 600 px tall (BarWidget), less the bar and some air.
+  readonly property real liveMaxH: 600 - barH - u(70)
+  readonly property real targetW: baseW + liveSideL + liveSideR
+  readonly property real baseW: {
     if (view === "card") return cardLoader.item ? cardLoader.item.implicitWidth : u(340)
     if (view === "mediaX") return u(400)
     if (view === "screenX") return u(280)
@@ -47,6 +63,9 @@ IslandNotify {
     if (view === "askMissed") return askMissedRow.implicitWidth + u(32)
     if (view === "askAnswer") return u(380)
     if (view === "claude") return claudeMini.width + u(32)
+    if (view === "live") return livePage.width + u(32)
+    if (view === "liveX") return u(380)
+    if (view === "badges") return liveBadgeRow.implicitWidth + u(28)
     if (view === "iphone") return u(380)
     if (view === "iphoneMini") return iphoneMiniRow.implicitWidth + u(32)
     if (view === "notifX") return Math.max(u(300), notifRowX.implicitWidth + u(32))
@@ -64,6 +83,7 @@ IslandNotify {
     if (view === "mediaX") return u(168)
     if (view === "screenX") return u(62)
     if (view === "claudeX") return claudeCol.implicitHeight + u(26)
+    if (view === "liveX") return Math.min(liveCol.implicitHeight, liveMaxH) + u(26)
     if (view === "askListen") return barH + u(14)
     if (view === "askThink") return askThinkCol.implicitHeight + u(18)
     if (view === "askAnswer") return askCol.implicitHeight + u(26)
@@ -75,7 +95,7 @@ IslandNotify {
     return compactH
   }
   readonly property real targetR: u(view === "mediaX" ? 26
-    : (view === "card" || view === "screenX" || view === "claudeX" || view === "iphone" || view === "askAnswer") ? 20
+    : (view === "card" || view === "screenX" || view === "claudeX" || view === "liveX" || view === "iphone" || view === "askAnswer") ? 20
     : view === "dictation" || view === "notifX" || view === "askListen" || view === "askThink" ? 14 : 10)
 
   property real notchW: 0

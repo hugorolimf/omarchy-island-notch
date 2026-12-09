@@ -17,6 +17,8 @@ IslandGeometry {
   function cardComponent(name) {
     if (name === "weather") return weatherCardComponent
     if (name === "ask") return askCardComponent
+    if (name === "live") return liveCardComponent
+    if (name === "shelf") return shelfCardComponent
     return null
   }
 
@@ -32,6 +34,9 @@ IslandGeometry {
   function closeCard() {
     // the answer was read in the conversation: it doesn't pop up again
     if (cardName === "ask" && (askState === "answer" || askState === "missed")) dismissAsk()
+    // a live card closed without an answer was dismissed
+    if (cardName === "live" && !liveCardAnswered) liveAnswer(liveCardShown, "dismiss")
+    liveCardAnswered = false
     cardName = ""
     cardPassive = false
   }
@@ -85,7 +90,7 @@ IslandGeometry {
   }
 
   onCardNameChanged: {
-    if (cardName === "") return
+    if (cardName === "") { Qt.callLater(liveCardCheck); return }
     if (cardName === "ask") askNow = Date.now()  // today's thread, not a stale day's
     if (cardPassive) return
     focusPrime = true
@@ -97,7 +102,65 @@ IslandGeometry {
     })
   }
 
-  onActivityChanged: if (activity === "idle") { hoverExpanded = false; mediaPinned = false }
+  onActivityChanged: {
+    if (activity === "idle") { hoverExpanded = false; mediaPinned = false; livePinned = false }
+    Qt.callLater(liveCardCheck)
+  }
+  onHoverExpandedChanged: mediaHeld = hoverExpanded && activity === "media"
+
+  // ---- live cards (LIVE.md, kind "card"): each opens once, on the focused
+  // monitor, when nothing else holds the notch; closing it without an
+  // answer writes "dismiss".
+  property string liveCardId: ""
+  property var liveCardEntry: null
+  property bool liveCardAnswered: false
+  function liveFind(id) {
+    for (var i = 0; i < liveEntries.length; i++) if (liveEntries[i].id === id) return liveEntries[i]
+    return null
+  }
+  // the entry as it is now, or as it was while the card folds away
+  readonly property var liveCardShown: liveCardId !== "" ? (liveFind(liveCardId) || liveCardEntry) : null
+  onLiveEntriesChanged: Qt.callLater(liveCardCheck)
+  onIsHostChanged: Qt.callLater(liveCardCheck)
+  function liveCardCheck() {
+    // its producer took it back: the card goes, nothing to answer
+    if (cardName === "live" && !liveFind(liveCardId)) { liveCardAnswered = true; closeCard(); return }
+    if (!isHost || cardName !== "" || dictating || askState !== "") return
+    var seen = liveStore.srcLiveCardSeen
+    for (var i = 0; i < liveEntries.length; i++) {
+      var e = liveEntries[i]
+      if (e.kind !== "card" || seen[e.id]) continue
+      seen[e.id] = true
+      liveCardId = e.id
+      liveCardEntry = e
+      liveCardAnswered = false
+      // passive, as the voice chat: it doesn't take the keyboard from what
+      // you are typing; a click on it does (activateCard)
+      cardPassive = true
+      cardName = "live"
+      hoverExpanded = false
+      return
+    }
+  }
+  // left alone, it goes after a while (as a dismiss)
+  Timer {
+    interval: 30000
+    running: root.cardName === "live" && root.cardPassive && !root.hovered
+    onTriggered: root.closeCard()
+  }
+
+  // A button, an answer or the close mark, from the pages and the card.
+  function liveRespond(e, action, answers, other) {
+    if (!e) return
+    liveAnswer(e, action, answers, other)
+    if (cardName === "live" && e.id === liveCardId) { liveCardAnswered = true; closeCard() }
+    if (liveShown && e.id === liveShown.id) { livePinned = false; hoverExpanded = false }
+  }
+  // a pinned entry folds back on a click elsewhere (a forced one stays)
+  readonly property bool liveGrab: livePinned && !liveForced && view === "liveX"
+  // an expanded entry with a free-text answer takes the keyboard on a click
+  readonly property bool liveWantsKeys: (view === "liveX" && liveQuestions(liveShown).some(function(q) { return q.allowOther }))
+    || (view === "card" && cardName === "live" && liveQuestions(liveCardShown).some(function(q) { return q.allowOther }))
 
   onHoveredChanged: {
     if (root.bar && typeof root.bar.setCenterHoverRevealSuppressed === "function")
@@ -140,8 +203,10 @@ IslandGeometry {
   Timer {
     id: openTimer
     interval: 180
-    onTriggered: if (root.hovered && root.expandable && root.cardName === "") root.hoverExpanded = true
+    onTriggered: if (root.hovered && root.expandable && root.cardName === "" && !root.liveSlotHover) root.hoverExpanded = true
   }
+  // from a small slot onto the main page: expand as on entering
+  onLiveSlotHoverChanged: if (!liveSlotHover && hovered && !hoverExpanded) openTimer.restart()
 
   Timer {
     id: closeTimer

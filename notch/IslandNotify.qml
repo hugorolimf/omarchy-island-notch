@@ -10,7 +10,7 @@ import "../Shared.js" as Shared
 
 // Island Notch: showing, pinning, answering and dismissing notifications; what the notch
 // shows (activity and view).
-IslandMedia {
+IslandQueue {
   id: root
   // used by the other parts of the notch
   readonly property var peekTimer: peekTimer
@@ -261,11 +261,9 @@ IslandMedia {
     : askState !== "" ? "ask"
     : hudActive ? "hud"
     : notifActive ? "notif"
-    : screenRecording ? "screen"
-    // music playing goes over Claude at work (its notifications still win)
-    : claudeActive && !mediaActive ? "claude"
-    : reminder ? "reminder"
-    : mediaActive ? "media" : "idle"
+    // the queue (IslandQueue): screen, media, claude, reminder or an entry
+    : liveMain ? liveMain.view
+    : liveBadges.length > 0 ? "badges" : "idle"
 
   // ---- hover / cards
   property string cardName: ""
@@ -274,10 +272,12 @@ IslandMedia {
   property real grabClosedAt: 0
   property string grabClosedName: ""
   readonly property bool expandable: activity === "media" || activity === "screen" || activity === "notif" || activity === "claude"
+    || activity === "live"
   // compact page key, expanded page key or "card"
   readonly property string view: cardName !== "" ? "card"
     : activity === "ask" ? (askState === "answer" ? "askAnswer" : askState === "thinking" ? "askThink" : askState === "missed" ? "askMissed" : "askListen")
     : activity === "notif" ? (notifWide ? (notifOpen ? "iphone" : "iphoneMini") : (notifOpen ? "notifX" : "notif"))
+    : activity === "live" && (hoverExpanded || livePinned || liveForced) ? "liveX"
     : ((hoverExpanded && expandable) || (activity === "media" && mediaPinned)) ? activity + "X"
     : activity
 }

@@ -179,8 +179,8 @@ Item {
     }
     MouseArea {
       anchors.fill: parent
-      // the text box cards are used with the mouse too
-      enabled: root.cardName !== "ask"
+      // the text box cards, the live cards (buttons) and the shelf are used with the mouse too
+      enabled: root.cardName !== "ask" && root.cardName !== "live" && root.cardName !== "shelf"
       cursorShape: Qt.PointingHandCursor
       onClicked: root.closeCard()
     }

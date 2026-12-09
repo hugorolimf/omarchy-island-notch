@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Hand the Island Notch a live entry, take it back, or wait for the answer.
+
+  island-live set '<json>'          write or replace an entry (id required)
+  island-live drop <id>             remove an entry and its answer
+  island-live wait <id> [seconds]   block until the user answers; print the reply JSON
+                                    (exit 1 on timeout, after removing the entry)
+  island-live dir                   print the folder
+
+See LIVE.md for the fields.
+"""
+import json
+import os
+import re
+import sys
+import tempfile
+import time
+
+ID_RE = re.compile(r"^[a-z0-9._-]{1,80}$")
+
+
+def live_dir():
+    base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    path = os.path.join(base, "island-notch", "live")
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    return path
+
+
+def write_atomic(path, data):
+    folder = os.path.dirname(path)
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".tmp-")
+    with os.fdopen(fd, "w") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def check_id(entry_id):
+    if not ID_RE.match(entry_id or ""):
+        sys.exit(f"island-live: bad id {entry_id!r}")
+    return entry_id
+
+
+def cmd_set(raw):
+    entry = json.loads(raw)
+    check_id(entry.get("id"))
+    entry.setdefault("created", int(time.time() * 1000))
+    entry.setdefault("kind", "activity")
+    entry.setdefault("priority", "info")
+    folder = live_dir()
+    # A new entry under an old id must not inherit the old answer.
+    try:
+        os.unlink(os.path.join(folder, entry["id"] + ".reply.json"))
+    except FileNotFoundError:
+        pass
+    write_atomic(os.path.join(folder, entry["id"] + ".json"), entry)
+
+
+def cmd_drop(entry_id):
+    folder = live_dir()
+    for name in (entry_id + ".json", entry_id + ".reply.json"):
+        try:
+            os.unlink(os.path.join(folder, name))
+        except FileNotFoundError:
+            pass
+
+
+def cmd_wait(entry_id, seconds):
+    reply = os.path.join(live_dir(), entry_id + ".reply.json")
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        try:
+            with open(reply) as f:
+                data = json.load(f)
+            print(json.dumps(data, ensure_ascii=False))
+            cmd_drop(entry_id)
+            return 0
+        except (FileNotFoundError, json.JSONDecodeError):
+            time.sleep(0.25)
+    cmd_drop(entry_id)
+    return 1
+
+
+def main(argv):
+    if len(argv) < 2:
+        sys.exit(__doc__)
+    cmd = argv[1]
+    if cmd == "set" and len(argv) == 3:
+        cmd_set(argv[2])
+    elif cmd == "drop" and len(argv) == 3:
+        cmd_drop(check_id(argv[2]))
+    elif cmd == "wait" and len(argv) in (3, 4):
+        return cmd_wait(check_id(argv[2]), float(argv[3]) if len(argv) == 4 else 3600)
+    elif cmd == "dir":
+        print(live_dir())
+    else:
+        sys.exit(__doc__)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

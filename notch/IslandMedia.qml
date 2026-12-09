@@ -115,6 +115,7 @@ IslandAsk {
     && /^(claude|claude code|assistente)$/i.test(String(shownNotif.app || ""))
   readonly property string cardIcon: cardClaude ? "" : shownIphone ? iphoneIcon : notifIcon
   readonly property string cardGlyph: shownIphone ? Icons.phone
+    : shownNotif && shownNotif.kind === "digest" ? (String(shownNotif.uid || "").indexOf("focus:") === 0 ? Icons.moon : Icons.sparkle)
     : shownNotif && shownNotif.kind === "message" ? Icons.message : Icons.bell
   // The iPhone app's own icon, fetched once by Island iPhone (app-icon.sh).
   // The first notification of a new app can beat the download: retried.

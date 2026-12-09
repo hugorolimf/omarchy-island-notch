@@ -7,6 +7,8 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import "../Icons.js" as Icons
 import "../Shared.js" as Shared
+import "../notifications"
+import "../notifications/DigestLogic.js" as DigestLogic
 
 // Island Notch: Claude Code sessions, notification delivery and the IPC.
 IslandWatch {
@@ -140,33 +142,34 @@ IslandWatch {
 
   // A notification for the notch on the focused monitor: from the `notify` IPC
   // (scripts, claude-hook.py) or, in process, from NotificationService.qml
-  // (through Shared.leaderItem()).
+  // (through Shared.leaderItem()). Focus mode and the summaries (on the
+  // leader) see it first; either may keep it for a later card.
   function deliverNotification(n) {
+    var p = DigestLogic.normalize(n, function(t) { return root.plain(t) })
+    var lead = root.leader || root
+    if (lead.focusGate && !lead.focusGate.pass(p)) return "ok"
+    if (lead.digestGate && !lead.digestGate.pass(p)) return "ok"
+    return lead.routeNotification(p)
+  }
+
+  // Straight to the notch on the focused monitor (the cards of focus mode
+  // and of the summaries come this way too).
+  function routeNotification(p) {
     var items = root.bar && typeof root.bar.moduleWidgets === "function" ? root.bar.moduleWidgets(root.moduleName) : [root]
     if (!items || items.length === 0) items = [root]
     var focused = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
     var target = items[0]
     for (var j = 0; j < items.length; j++) if (items[j] && items[j].screenName === focused) target = items[j]
-    target.showNotification({
-      app: String(n.app || ""),
-      title: root.plain(n.title),
-      body: root.plain(n.body),
-      icon: String(n.icon || ""),
-      desktopEntry: String(n.desktopEntry || ""),
-      copy: n.copy === undefined || n.copy === null ? "" : String(n.copy),
-      open: Array.isArray(n.open) ? n.open.map(function(a) { return String(a) }) : null,
-      kind: String(n.kind || ""),
-      uid: String(n.uid || ""),
-      urgent: n.urgent === true,
-      sticky: n.sticky === true,
-      openLabel: String(n.openLabel || ""),
-      reply: n.reply === true,
-      replyHint: String(n.replyHint || ""),
-      actions: Array.isArray(n.actions) ? n.actions.filter(function(a) { return a && a.label && Array.isArray(a.open) }).slice(0, 2)
-        .map(function(a) { return { label: String(a.label), open: a.open.map(function(x) { return String(x) }) } }) : []
-    })
+    target.showNotification(p)
     return "ok"
   }
+
+  // Focus mode and summaries (notifications/): one pair per instance, the
+  // leader's in use.
+  readonly property var focusGate: focusGateItem
+  readonly property var digestGate: digestGateItem
+  FocusGate { id: focusGateItem; island: root; digest: digestGateItem }
+  DigestGate { id: digestGateItem; island: root; focusGate: focusGateItem }
 
   // Super+, (dismissOne) and Super+Shift+, (dismissAll), through this
   // plugin's notification server (NotificationService.qml).
@@ -244,6 +247,8 @@ IslandWatch {
       var items = root.bar && typeof root.bar.moduleWidgets === "function" ? root.bar.moduleWidgets(root.moduleName) : [root]
       if (!items || items.length === 0) items = [root]
       var hit = false
+      var lead = root.leader || root
+      if (lead.focusGate) lead.focusGate.forget(uid)
       for (var i = 0; i < items.length; i++) {
         var kept = items[i] ? items[i].dropSticky(uid) : []
         if (items[i] && kept.length !== items[i].stickyBack.length) { items[i].stickyBack = kept; hit = true }
@@ -251,6 +256,13 @@ IslandWatch {
       }
       return hit ? "ok" : "none"
     }
+
+    // Focus mode (Super+Shift+F8): only urgent notifications and the ones
+    // waiting on you show; the rest comes as one card when it ends.
+    function focus(): string { return root.focusCall(0) }
+    function focusOn(): string { return root.focusCall(1) }
+    function focusOff(): string { return root.focusCall(-1) }
+    function focusState(): string { return root.focusCall(2) }
 
     function card(name: string): string {
       var items = root.bar && typeof root.bar.moduleWidgets === "function" ? root.bar.moduleWidgets(root.moduleName) : [root]
@@ -266,6 +278,19 @@ IslandWatch {
       for (var k = 0; k < items.length; k++) if (items[k] !== target && items[k].closeCard) items[k].closeCard()
       return target.toggleCard(name)
     }
+
+    // the shelf card (files dragged onto the notch, the last texts copied)
+    function shelf(): string { return root.shelf ? root.shelf.ipcToggle() : "none" }
+  }
+
+  // 0 toggles, 1 turns on, -1 off, 2 only reads; "on" | "off".
+  function focusCall(what) {
+    var g = (root.leader || root).focusGate
+    if (!g) return "off"
+    if (what === 0) g.toggle()
+    else if (what === 1) g.setOn(true, false)
+    else if (what === -1) g.setOn(false, false)
+    return g.active ? "on" : "off"
   }
 
   // =====================================================================

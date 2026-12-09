@@ -33,7 +33,15 @@ OUi.BarWidget {
     "Escreva a próxima; ela espera na fila…": "Type the next one; it waits in the queue…",
     "↑↓ escolhe · enter confirma · esc volta": "↑↓ choose · enter picks · esc back",
     "enter põe na fila · esc para · tab fecha": "enter queues · esc stops · tab closes",
-    "esc para a resposta · segure F10 para falar · tab fecha": "esc stops the answer · hold F10 to talk · tab closes"})
+    "esc para a resposta · segure F10 para falar · tab fecha": "esc stops the answer · hold F10 to talk · tab closes",
+    "Escolha uma": "Pick one", "Escolha uma ou mais": "Pick one or more", "Outra resposta…": "Other answer…",
+    "ENVIAR": "SEND", "espera": "waits",
+    "Foco": "Focus", "%1 guardados": "%1 held", "(código)": "(code)", "+%1 outros": "+%1 more",
+    "RESUMO · %1 avisos": "SUMMARY · %1 notifications", "%1 avisos": "%1 notifications",
+    "RESUMO · %1 avisos do foco": "SUMMARY · %1 from focus", "%1 avisos durante o foco": "%1 during focus",
+    "VER NO HISTÓRICO": "SEE IN HISTORY",
+    "Usando o microfone": "Using the microphone", "Usando a câmera": "Using the camera", "Compartilhando a tela": "Sharing the screen", "Bateria fraca": "Battery low", "Bateria muito fraca": "Battery very low", "Ligue o carregador": "Plug in the charger", "Ligue o carregador em breve": "Plug in the charger soon", "Bateria carregada": "Battery charged", "Pode tirar da tomada": "You can unplug it", "Conectado": "Connected", "bateria": "battery", "Aparelho Bluetooth": "Bluetooth device", "Sem internet": "No internet", "Reconectando…": "Reconnecting…", "Internet de volta": "Internet is back",
+    "Prateleira": "Shelf", "1 arquivo": "1 file", "%1 arquivos": "%1 files", "ARQUIVOS": "FILES", "COPIADOS": "COPIED", "LIMPAR": "CLEAR", "Solte aqui": "Drop here", "Fica na prateleira por 1 hora · nada é copiado": "Kept on the shelf for 1 hour · nothing is copied", "Arraste arquivos até o notch; ficam aqui por 1 hora": "Drag files onto the notch; they stay here for 1 hour", "Nada copiado ainda": "Nothing copied yet", "%1 caracteres": "%1 characters", "agora": "now", "há %1 min": "%1 min ago", "há %1 h": "%1 h ago"})
   function tr(text) { return portuguese || enText[text] === undefined ? text : enText[text] }
 
   // ---- anatomy tokens
