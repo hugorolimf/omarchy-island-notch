@@ -192,7 +192,11 @@ IslandAsk {
   Timer { interval: 20000; repeat: true; running: root.tabWanted; onTriggered: root.setTabBind(true) }
   // One entry per screen in a Lua table, so two notches don't unbind each
   // other; a shell that dies with Tab bound gives it back after 30 s.
+  // Tab is the apps' key (shell completion, forms); the notch takes it only
+  // when this is on. `summon` (bind it to a key) opens the notch instead.
+  property bool tabKey: false
   function setTabBind(on) {
+    if (!tabKey) on = false
     var key = "island_tab[" + JSON.stringify(screenName || "?") + "]"
     Quickshell.execDetached(["hyprctl", "eval", on
       ? "island_tab = island_tab or {} "
@@ -201,6 +205,42 @@ IslandAsk {
         + "island_tab_gen = (island_tab_gen or 0) + 1 local g = island_tab_gen "
         + "hl.timer(function() if island_tab_gen == g and next(island_tab) then island_tab = {} hl.unbind('TAB') end end, { timeout = 30000, type = 'oneshot' })"
       : "if island_tab and " + key + " then " + key + " = nil if next(island_tab) == nil then hl.unbind('TAB') end end"])
+  }
+
+  // Keyboard focus from a key binding (IPC `summon`): the notification if one
+  // is up, otherwise the player; again, it closes.
+  function summonKeys() {
+    if (notifPinned || mediaPinned) {
+      if (notifPinned) unpinNotification()
+      mediaPinned = false
+      hoverExpanded = false
+      return "closed"
+    }
+    if (notif) { pinNotificationByKeys(); return "notif" }
+    if (player !== null && title !== "") {
+      mediaPinned = true
+      focusPrime = true
+      primeTimer.restart()
+      return "media"
+    }
+    return "none"
+  }
+
+  // Keys of the pinned player: ←/→ previous/next, Space or Enter play/pause,
+  // ↑/↓ seek 5 s, o brings the player's window forward.
+  function mediaKey(key) {
+    if (!mediaPinned || notifPinned || cardName !== "" || !player) return false
+    if (key === Qt.Key_Left || key === Qt.Key_H) mediaPrevious()
+    else if (key === Qt.Key_Right || key === Qt.Key_L) mediaNext()
+    else if (key === Qt.Key_Space || key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_K) mediaToggle()
+    else if (key === Qt.Key_Up || key === Qt.Key_Down) {
+      if (!player.canSeek) return true
+      var len = trackLength > 0 ? trackLength : 1e9
+      player.position = Math.max(0, Math.min(len - 1, player.position + (key === Qt.Key_Up ? 5 : -5)))
+      trackPos = player.position
+    } else if (key === Qt.Key_O) focusPlayer()
+    else return false
+    return true
   }
 
   function pinNotificationByKeys() {
