@@ -242,7 +242,7 @@ IslandIpc {
         id: keyCatcher
         focus: true
         Keys.onEscapePressed: { root.closeCard(); root.unpinNotification(); root.mediaPinned = false; root.livePinned = false; root.hoverExpanded = false }
-        Keys.onPressed: function(event) { if (root.notifKey(event.key)) event.accepted = true }
+        Keys.onPressed: function(event) { if (root.notifKey(event.key) || root.mediaKey(event.key)) event.accepted = true }
       }
 
       // the pages, one per view (pages/); shifted while small slots sit

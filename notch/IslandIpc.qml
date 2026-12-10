@@ -279,6 +279,19 @@ IslandWatch {
       return target.toggleCard(name)
     }
 
+    // Keyboard focus, for a key binding: the notification if one is up,
+    // otherwise the player (arrows, Space, Enter, Esc); again, it closes.
+    function summon(): string {
+      var items = root.bar && typeof root.bar.moduleWidgets === "function" ? root.bar.moduleWidgets(root.moduleName) : [root]
+      if (!items || items.length === 0) items = [root]
+      for (var i = 0; i < items.length; i++) if (items[i] && (items[i].notifPinned || items[i].mediaPinned)) return items[i].summonKeys()
+      for (var n = 0; n < items.length; n++) if (items[n] && items[n].notif) return items[n].summonKeys()
+      var focused = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+      var target = null
+      for (var j = 0; j < items.length; j++) if (items[j] && items[j].screenName === focused) target = items[j]
+      return (target || items[0]).summonKeys()
+    }
+
     // the shelf card (files dragged onto the notch, the last texts copied)
     function shelf(): string { return root.shelf ? root.shelf.ipcToggle() : "none" }
   }
