@@ -123,7 +123,7 @@ IslandIpc {
   // while idle, so the notch never sits on a window and layouts don't shift
   // every time it comes and goes. Hover cards may still overlap for a moment.
   readonly property string monitorName: QsWindow.window && QsWindow.window.screen ? QsWindow.window.screen.name : ""
-  readonly property int coverHeight: bar !== null && bar.position === "top" ? Math.ceil(mediaMiniH) : 0
+  readonly property int coverHeight: bar !== null && bar.position === "top" ? Math.ceil(hwNotch ? Math.max(hwNotchH, barH) : mediaMiniH) : 0
   function publishCover() {
     if (monitorName === "" || coverFile.path === "") return
     coverFile.setText(String(coverHeight) + "\n")
@@ -221,8 +221,10 @@ IslandIpc {
     NotchShape {
       x: Math.round(root.centerX - width / 2)
       y: 0
-      bodyWidth: root.notchW
-      bodyHeight: root.notchH
+      // under a hardware notch: at least the cutout's width, and the cutout's
+      // height on top of the content's
+      bodyWidth: root.hwNotch && root.notchW > 0.5 ? Math.max(root.notchW, root.hwNotchW) : root.notchW
+      bodyHeight: root.notchH + root.hwOff
       radius: root.notchR
       ear: root.ear
       color: root.plate
@@ -233,7 +235,8 @@ IslandIpc {
       x: Math.round(root.centerX - width / 2)
       y: 0
       width: Math.max(0, root.notchW)
-      height: Math.max(0, root.notchH)
+      // the strip under a hardware notch is part of it (hover, clicks)
+      height: Math.max(0, root.notchH + root.hwOff)
       clip: true
 
       HoverHandler { onHoveredChanged: root.hovered = hovered }
@@ -249,8 +252,11 @@ IslandIpc {
       // beside them so the main page stays centred in what is left
       Item {
         x: root.liveShift
+        y: root.hwOff
         width: body.width
-        height: body.height
+        height: Math.max(0, root.notchH)
+        opacity: root.wings ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: root.wings ? 100 : 200; easing.type: Easing.OutCubic } }
         Behavior on x { NumberAnimation { duration: root.morphMs; easing.type: Easing.Bezier; easing.bezierCurve: root.ease } }
         CompactPages { id: compactPages; root: root }
         VoicePages { id: voicePages; root: root }
@@ -260,6 +266,8 @@ IslandIpc {
         MediaPage { id: mediaPage; root: root }
         LivePages { id: livePages; root: root }
       }
+      // beside a hardware notch: one mark on each side (pages/WingPages)
+      WingPages { root: root; visible: root.hwNotch }
       // the small slots and the badges, at the notch's edges (ui/LiveSide)
       LiveSide { id: liveSide; root: root }
       // files dragged onto the notch itself (the shelf)

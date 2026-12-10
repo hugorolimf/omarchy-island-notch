@@ -31,6 +31,44 @@ IslandNotify {
   // pixel sizes like 10.5 need pointSize (pixelSize is an int); 0.75 pt/px
   function fontPt(base) { return fontPx(base) * 0.75 }
 
+  // ---- hardware notch (MacBook with the notch rows shown, Asahi/Omarchy Mac)
+  // The camera cutout hides whatever is drawn under it, so on the built-in
+  // panel the content starts below it and the outline is at least as wide.
+  // Height from the device tree (apple,notch-height, panel px); the width is
+  // not published, ~370 panel px on the 14" and 16" MacBook Pro.
+  property real hwNotchPx: 0
+  readonly property bool hwNotch: hwNotchPx > 0 && screenName.indexOf("eDP") === 0
+  readonly property real hwNotchH: hwNotch ? Math.ceil(hwNotchPx / dpr) : 0
+  readonly property real hwNotchW: hwNotch ? Math.ceil(370 / dpr) : 0
+  Process {
+    id: hwNotchProbe
+    running: true
+    command: ["sh", "-c", "grep -qx Y /sys/module/appledrm/parameters/show_notch 2>/dev/null || exit 0; "
+      + "for f in /proc/device-tree/soc/dcp@*/apple,notch-height; do [ -f \"$f\" ] && od -An -tu4 --endian=big \"$f\" && exit 0; done"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var n = parseInt(String(text || "").trim(), 10)
+        root.hwNotchPx = n > 0 && n < 200 ? n : 0
+      }
+    }
+  }
+
+  // Beside the cutout (pages/WingPages): compact views show one mark on each
+  // side and stay as tall as the cutout; the rest grow below it (hwOff).
+  readonly property var wingViews: ["media", "screen", "claude", "reminder", "transcribing", "dictation", "hud", "iphoneMini"]
+  readonly property bool wings: hwNotch && wingViews.indexOf(view) >= 0 && (view !== "hud" || hudBar)
+  readonly property real wingW: u(["screen", "reminder"].indexOf(view) >= 0 ? 54 : view === "hud" ? 44 : 40)
+  // Idle folds up behind the cutout, so the outline's last frames are out of
+  // sight. Moved with the body (pushTargets), never in a jump.
+  readonly property real hwOffTarget: hwNotch && !wings && view !== "idle" ? hwNotchH : 0
+  property real hwOff: 0
+  Behavior on hwOff {
+    SequentialAnimation {
+      PauseAnimation { duration: root.closing ? 130 : 0 }
+      NumberAnimation { duration: root.closing ? 420 : root.morphMs; easing.type: root.closing ? Easing.InOutCubic : Easing.Bezier; easing.bezierCurve: root.ease }
+    }
+  }
+
   // The notch starts flush with the bar's edge and hangs a few px below it.
   readonly property real barH: Math.max(20, barSize)
   readonly property real compactH: barH + u(6)
@@ -40,7 +78,7 @@ IslandNotify {
   // The small slots and the badges beside the compact views (IslandQueue):
   // the first slot on the left, the second and the badges on the right; the
   // page in the middle shifts so it stays centred in what is left.
-  readonly property bool liveSideOn: ["screen", "media", "claude", "reminder", "live"].indexOf(view) >= 0
+  readonly property bool liveSideOn: !wings && ["screen", "media", "claude", "reminder", "live"].indexOf(view) >= 0
   readonly property real liveSideL: liveSideOn && liveSlots.length > 0 ? u(14) + liveSlotL.implicitWidth : 0
   readonly property real liveSideR: {
     if (!liveSideOn) return 0
@@ -51,8 +89,8 @@ IslandNotify {
   readonly property real liveShift: (liveSideL - liveSideR) / 2
   // The tallest a live entry or card grows before it scrolls: the notch's
   // window is 600 px tall (BarWidget), less the bar and some air.
-  readonly property real liveMaxH: 600 - barH - u(70)
-  readonly property real targetW: baseW + liveSideL + liveSideR
+  readonly property real liveMaxH: 600 - barH - hwNotchH - u(70)
+  readonly property real targetW: wings ? hwNotchW + 2 * wingW : baseW + liveSideL + liveSideR
   readonly property real baseW: {
     if (view === "card") return cardLoader.item ? cardLoader.item.implicitWidth : u(340)
     if (view === "mediaX") return u(400)
@@ -79,6 +117,7 @@ IslandNotify {
     return 0
   }
   readonly property real targetH: {
+    if (wings) return hwNotchH
     if (view === "card") return cardLoader.item ? cardLoader.item.implicitHeight : u(124)
     if (view === "mediaX") return u(168)
     if (view === "screenX") return u(62)
@@ -127,10 +166,12 @@ IslandNotify {
     notchW = targetW
     notchH = targetH
     notchR = targetR
+    hwOff = hwOffTarget
   }
   onTargetWChanged: if (overlay.visible || targetW > 0) Qt.callLater(pushTargets)
   onTargetHChanged: Qt.callLater(pushTargets)
   onTargetRChanged: Qt.callLater(pushTargets)
+  onHwOffTargetChanged: Qt.callLater(pushTargets)
 
   readonly property bool wanted: !vertical && (activity !== "idle" || cardName !== "")
   readonly property bool shown: wanted || notchW > 0.5 || wAnim.running
