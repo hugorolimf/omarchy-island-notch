@@ -168,8 +168,8 @@ IslandIpc {
       ? (root.focusPrime ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
       : root.notifPinned || root.mediaPinned ? (root.focusPrime ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
       : root.liveWantsKeys ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    // input only on the notch body
-    mask: Region { item: body }
+    // input on the whole outline, the ears too
+    mask: Region { item: notchShape }
 
     onVisibleChanged: if (visible) Qt.callLater(root.pushTargets)
 
@@ -219,6 +219,7 @@ IslandIpc {
     }
 
     NotchShape {
+      id: notchShape
       x: Math.round(root.centerX - width / 2)
       y: 0
       bodyWidth: root.notchW
@@ -226,6 +227,17 @@ IslandIpc {
       radius: root.notchR
       ear: root.ear
       color: root.plate
+    }
+
+    // A swipe or the wheel anywhere on the outline sends a notification away.
+    // Under the body: the pages' own areas let the wheel through to it.
+    MouseArea {
+      x: notchShape.x
+      y: notchShape.y
+      width: notchShape.width
+      height: notchShape.height
+      acceptedButtons: Qt.NoButton
+      onWheel: function(wheel) { if (!root.notifSwipe(wheel)) wheel.accepted = false }
     }
 
     Item {
