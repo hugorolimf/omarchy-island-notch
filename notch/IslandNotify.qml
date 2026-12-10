@@ -185,6 +185,30 @@ IslandQueue {
     if (back) Qt.callLater(function() { root.showNotification(back) })
   }
 
+  // A swipe over a notification (two fingers on a touchpad, or the wheel)
+  // sends it away. A touchpad keeps scrolling a moment after the fingers
+  // lift, so once one goes, that stream of events is spent: it does not
+  // take the next notification with it.
+  property real swipeAcc: 0
+  property real swipeLastAt: 0
+  property real swipeQuietUntil: 0
+  function notifSwipe(event) {
+    if (activity !== "notif" || !notif) return false
+    var now = Date.now()
+    if (now < swipeQuietUntil) { swipeQuietUntil = Math.max(swipeQuietUntil, now + 200); return true }
+    if (now - swipeLastAt > 250) swipeAcc = 0
+    swipeLastAt = now
+    var px = event.pixelDelta
+    swipeAcc += px && (px.x !== 0 || px.y !== 0)
+      ? Math.abs(px.x) + Math.abs(px.y)
+      : (Math.abs(event.angleDelta.x) + Math.abs(event.angleDelta.y)) / 3
+    if (swipeAcc < 36) return true
+    swipeAcc = 0
+    swipeQuietUntil = now + 700
+    dismissNotification()
+    return true
+  }
+
   function focusNotificationApp() {
     var n = notif
     dismissNotification()
